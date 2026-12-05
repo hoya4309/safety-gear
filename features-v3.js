@@ -30,38 +30,1000 @@ adminView = function() {
 
 let currentHoldingRows = [];
 function holdingRowsV3() {
-  const rows=[];
-  S.iss.forEach(is => (is.lines||[]).forEach(l => rows.push({
-    issueId:is.id,no:is.no,date:is.date,companyId:is.companyId,companyName:comp(is.companyId)?.name||'',
-    catId:l.catId,catName:cat(l.catId)?.name||'',itemName:item(l.itemId)?.name||l.itemName||'',
-    serial:l.serial||unit(l.unitId)?.serial||'',qty:+l.qty||0,returned:+l.returned||0,lost:+l.lost||0,
-    holding:out(l),status:is.status,signer:is.signer||'',signedAt:is.signedAt||''
-  })));
-  return rows.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
-}
-function holdingExportRowsV3(rows){return rows.map(r=>({'지급번호':r.no,'지급일':day(r.date),'협력사':r.companyName,'장비':r.catName,'품목':r.itemName,'시리얼':r.serial,'지급수량':r.qty,'반납수량':r.returned,'분실수량':r.lost,'현재 보유수량':r.holding,'서명상태':r.status==='signed'?'완료':'대기','서명자':r.signer,'서명일시':r.signedAt}));}
-function holdingsTab(){
-  const q=String(view.holdQ||'').trim().toLowerCase();
-  const list=holdingRowsV3().filter(r=>{
-    if(view.holdComp&&r.companyId!==view.holdComp)return false;
-    if(view.holdCat&&r.catId!==view.holdCat)return false;
-    if(view.holdState==='holding'&&r.holding<=0)return false;
-    if(view.holdState==='closed'&&r.holding>0)return false;
-    if(view.holdState==='lost'&&r.lost<=0)return false;
-    if(view.holdSign==='pending'&&r.status!=='pending')return false;
-    if(view.holdSign==='signed'&&r.status!=='signed')return false;
-    return !q||[r.no,r.companyName,r.catName,r.itemName,r.serial,r.signer].join(' ').toLowerCase().includes(q);
+  const rows = [];
+
+  S.iss.forEach(issue => {
+    (issue.lines || []).forEach(line => {
+      const currentCategory = cat(line.catId);
+      const currentItem = item(line.itemId);
+
+      rows.push({
+        issueId: issue.id,
+        no: issue.no,
+        date: issue.date,
+
+        companyId: issue.companyId,
+        companyName:
+          comp(issue.companyId)?.name
+          || '(삭제된 협력사)',
+
+        catId: line.catId,
+        catName:
+          currentCategory?.name
+          || line.catName
+          || '(삭제된 장비)',
+
+        catIcon:
+          currentCategory?.icon
+          || '📦',
+
+        itemId: line.itemId,
+        itemName:
+          currentItem?.name
+          || line.itemName
+          || '(삭제된 품목)',
+
+        serial:
+          line.serial
+          || unit(line.unitId)?.serial
+          || '',
+
+        qty: +line.qty || 0,
+        returned: +line.returned || 0,
+        lost: +line.lost || 0,
+        holding: out(line),
+
+        status: issue.status,
+        signer: issue.signer || '',
+        signedAt: issue.signedAt || ''
+      });
+    });
   });
-  currentHoldingRows=list;
-  const s=list.reduce((a,r)=>(a.qty+=r.qty,a.returned+=r.returned,a.lost+=r.lost,a.holding+=r.holding,a),{qty:0,returned:0,lost:0,holding:0});
-  return `<div class="grid kpis" style="margin-bottom:16px">${[['조회 지급수량',s.qty],['현재 보유수량',s.holding],['반납수량',s.returned],['분실수량',s.lost]].map(([l,v])=>`<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('')}</div>
-  <div class="card"><h3>📊 전체 업체 지급현황<span class="r"><button class="sm" onclick="xlsx('전체업체_지급현황',{'지급현황':holdingExportRowsV3(currentHoldingRows)})">⬇ 엑셀</button></span></h3>
-  <div class="row" style="margin-bottom:12px"><select style="width:auto" onchange="view.holdComp=this.value;render()"><option value="">전체 협력사</option>${comps().map(c=>`<option value="${c.id}" ${view.holdComp===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
-  <select style="width:auto" onchange="view.holdCat=this.value;render()"><option value="">전체 장비</option>${cats().map(c=>`<option value="${c.id}" ${view.holdCat===c.id?'selected':''}>${c.icon} ${esc(c.name)}</option>`).join('')}</select>
-  <select style="width:auto" onchange="view.holdState=this.value;render()"><option value="">전체 보유상태</option><option value="holding" ${view.holdState==='holding'?'selected':''}>보유중</option><option value="closed" ${view.holdState==='closed'?'selected':''}>반납·종결</option><option value="lost" ${view.holdState==='lost'?'selected':''}>분실 포함</option></select>
-  <select style="width:auto" onchange="view.holdSign=this.value;render()"><option value="">전체 서명상태</option><option value="pending" ${view.holdSign==='pending'?'selected':''}>서명대기</option><option value="signed" ${view.holdSign==='signed'?'selected':''}>서명완료</option></select>
-  <input style="flex:1;min-width:200px" placeholder="업체·품목·시리얼·지급번호 검색" value="${esc(view.holdQ||'')}" onchange="view.holdQ=this.value;render()"></div>
-  ${list.length?`<div class="tw"><table><tr><th>지급번호</th><th>지급일</th><th>협력사</th><th>장비</th><th>품목</th><th>시리얼</th><th class="r">지급</th><th class="r">반납</th><th class="r">분실</th><th class="r">보유</th><th>서명</th><th></th></tr>${list.map(r=>`<tr><td>${esc(r.no)}</td><td>${day(r.date)}</td><td>${esc(r.companyName)}</td><td>${esc(r.catName)}</td><td>${esc(r.itemName)}</td><td>${esc(r.serial||'-')}</td><td class="r">${r.qty}</td><td class="r">${r.returned}</td><td class="r">${r.lost}</td><td class="r"><b>${r.holding}</b></td><td>${r.status==='signed'?tag('완료','t-ok'):tag('대기','t-wait')}</td><td><button class="sm" onclick="issDetail('${r.issueId}')">상세</button></td></tr>`).join('')}</table></div>`:'<div class="empty">조건에 해당하는 지급현황이 없습니다</div>'}</div>`;
+
+  return rows.sort((a, b) =>
+    String(b.date || '').localeCompare(
+      String(a.date || '')
+    )
+  );
+}
+
+function holdingExportRowsV3(rows){return rows.map(r=>({'지급번호':r.no,'지급일':day(r.date),'협력사':r.companyName,'장비':r.catName,'품목':r.itemName,'시리얼':r.serial,'지급수량':r.qty,'반납수량':r.returned,'분실수량':r.lost,'현재 보유수량':r.holding,'서명상태':r.status==='signed'?'완료':'대기','서명자':r.signer,'서명일시':r.signedAt}));}
+function buildHoldingSummaryV3(rows) {
+  const categoryMap = new Map();
+
+  rows.forEach(row => {
+    const categoryKey =
+      row.catId
+      || `deleted-category:${row.catName}`;
+
+    if (!categoryMap.has(categoryKey)) {
+      categoryMap.set(categoryKey, {
+        catId: row.catId,
+        catName:
+          row.catName
+          || '(삭제된 장비)',
+        catIcon:
+          row.catIcon
+          || '📦',
+
+        items: new Map(),
+
+        total: {
+          qty: 0,
+          returned: 0,
+          lost: 0,
+          holding: 0
+        }
+      });
+    }
+
+    const categoryGroup =
+      categoryMap.get(categoryKey);
+
+    /*
+     * 이름이 같은 서로 다른 품목이 있을 수 있으므로
+     * itemId가 있으면 itemId를 집계 키로 사용합니다.
+     */
+    const itemKey =
+      row.it*mId
+      || `deleted-item:${row.i*emName}`;
+
+    if (!categoryGroup.*tems.has(itemKey)) {
+      categor*Group.items.set(itemKey, {
+       *itemId: row.itemId,
+        itemNa*e:
+          row.itemName
+        * || '(삭제된 품목)',
+
+        rows: [],*
+        total: {
+          qty: 0*
+          returned: 0,
+          *ost: 0,
+          holding: 0
+     *  }
+      });
+    }
+
+    const ite*Group =
+      categoryGroup.items.*et(itemKey);
+
+    itemGroup.rows.p*sh(row);
+
+    itemGroup.total.qty *= row.qty;
+    itemGroup.total.ret*rned += row.returned;
+    itemGrou*.total.lost += row.lost;
+    itemG*oup.total.holding += row.holding;
+*    categoryGroup.total.qty += row*qty;
+    categoryGroup.total.retur*ed +=
+      row.returned;
+    cate*oryGroup.total.lost += row.lost;
+ *  categoryGroup.total.holding +=
+ *    row.holding;
+  });
+
+  const ca*egories = [
+    ...categoryMap.values()
+  ];
+
+  categories.sort((a, b* => {
+    const categoryA = cat(a.*atId);
+    const categoryB = cat(b*catId);
+
+    return (
+      (categ*ryA?.order ?? 9999) -
+        (cat*goryB?.order ?? 9999)
+      ||
+   *  String(a.catName).localeCompare(*        String(b.catName)
+      )
+*   );
+  });
+
+  categories.forEach(*ategoryGroup => {
+    categoryGrou*.itemGroups = [
+      ...categoryGroup.items.values()
+    ].sort((a, *) => {
+      const itemA = item(a.*temId);
+      const itemB = item(b*itemId);
+
+      return (
+        (*temA?.order ?? 9999) -
+          (*temB?.order ?? 9999)
+        ||
+  *     String(a.itemName).localeComp*re(
+          String(b.itemName)
+ *      )
+      );
+    });
+  });
+
+  *onst grandTotal = rows.reduce(
+   *(total, row) => {
+      total.qty *= row.qty;
+      total.returned +=*row.returned;
+      total.lost += *ow.lost;
+      total.holding += ro*.holding;
+
+      return total;
+   *},
+    {
+      qty: 0,
+      retur*ed: 0,
+      lost: 0,
+      holdin*: 0
+    }
+  );
+
+  return {
+    cat*gories,
+    grandTotal
+  };
+}
+
+fun*tion holdingSummaryExportRowsV3(ro*s) {
+  const {
+    categories,
+   *grandTotal
+  } = buildHoldingSumma*yV3(rows);
+
+  const exportRows = [];
+
+  categories.forEach(categoryGr*up => {
+    categoryGroup.itemGrou*s.forEach(
+      itemGroup => {
+  *     exportRows.push({
+          '*분': '품목',
+          '장비': category*roup.catName,
+          '품목': item*roup.itemName,
+          '지급수량': i*emGroup.total.qty,
+          '반납수량*:
+            itemGroup.total.retu*ned,
+          '분실수량': itemGroup.t*tal.lost,
+          '현재 보유수량':
+   *        itemGroup.total.holding
+  *     });
+      }
+    );
+
+    expor*Rows.push({
+      '구분': '장비 소계',
+ *    '장비': categoryGroup.catName,
+ *    '품목': '',
+      '지급수량': catego*yGroup.total.qty,
+      '반납수량':
+  *     categoryGroup.total.returned,*      '분실수량':
+        categoryGrou*.total.lost,
+      '현재 보유수량':
+    *   categoryGroup.total.holding
+   *});
+  });
+
+  exportRows.push({
+    '구분': '전체 총계',
+    '장비': '',
+    '품목': '',
+    '지급수량': grandTotal.qty,
+    '반납수량': grandTotal.returned,
+    '분실수량': grandTotal.lost,
+    '현재 보유수량':
+      grandTotal.holding
+  });
+
+  return exportRows;
+}
+function holdingsTab() {
+  const keyword = String(view.holdQ || '')
+    .trim()
+    .toLowerCase();
+
+  /*
+   * 현재 선택된 조건에 맞는 지급 항목만 추출합니다.
+   * 소계와 총계도 이 필터 결과를 기준으로 계산됩니다.
+   */
+  const filteredRows =
+    hold*ngRowsV3().filter(row => {
+      i* (
+        view.holdComp
+        &* row.companyId !== view.holdComp
+ *    ) {
+        return false;
+    * }
+
+      if (
+        view.holdCa*
+        && row.catId !== view.hol*Cat
+      ) {
+        return false*
+      }
+
+      if (
+        view.*oldState === 'holding'
+        && *ow.holding <= 0
+      ) {
+        *eturn false;
+      }
+
+      if (
+ *      view.holdState === 'closed'
+*       && row.holding > 0
+      ) *
+        return false;
+      }
+
+  *   if (
+        view.holdState ===*'lost'
+        && row.lost <= 0
+  *   ) {
+        return false;
+     *}
+
+      if (
+        view.holdSig* === 'pending'
+        && row.stat*s !== 'pending'
+      ) {
+        *eturn false;
+      }
+
+      if (
+ *      view.holdSign === 'signed'
+ *      && row.status !== 'signed'
+ *    ) {
+        return false;
+      }
+
+      if (keyword) {
+        const searchText = [
+          row.no,
+          row.companyName,
+          row.catName,
+          row.itemName,
+          row.serial,
+          row.signer
+        ]
+          .join(' ')
+          .toLowerCase();
+
+        if (!searchText.includes(keyword)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+
+  currentHoldingRows = filteredRows;
+
+  const {
+    categories,
+    grandTotal
+  } = buildHoldingSummaryV3(
+    filteredRows
+  );
+
+  /*
+   * 장비별·품목별 집계표
+   */
+  const summaryRows = categories*    .map(categoryGroup => {
+      *onst itemRows =
+        categoryGr*up.itemGroups
+          .map(itemG*oup => `
+            <tr>
+        *     <td>
+                ${catego*yGroup.catIcon}
+                ${*sc(categoryGroup.catName)}
+       *      </td>
+
+              <td>
+  *             ${esc(itemGroup.itemN*me)}
+              </td>
+
+        *     <td class="r">
+              * ${itemGroup.total.qty}
+          *   </td>
+
+              <td class=*r">
+                ${itemGroup.to*al.returned}
+              </td>
+
+*             <td class="r">
+      *         ${itemGroup.total.lost}
+ *            </td>
+
+              <*d class="r">
+                <b>
+ *                ${itemGroup.total.*olding}
+                </b>
+     *        </td>
+            </tr>
+  *       `)
+          .join('');
+
+  *   const categorySubtotal = `
+    *   <tr
+          style="
+         *  background:var(--blueb);
+       *    color:var(--blue);
+           *border-top:2px solid #bdcaff;
+    *     "
+        >
+          <td col*pan="2">
+            <b>
+         *    ${categoryGroup.catIcon}
+     *        ${esc(categoryGroup.catNam*)}
+              소계
+            </*>
+          </td>
+
+          <td c*ass="r">
+            <b>
+         *    ${categoryGroup.total.qty}
+   *        </b>
+          </td>
+
+          <td class="r">
+            <b>
+              ${categoryGroup.total.returned}
+            </b>
+          </td>
+
+          <td class="r">
+            <b>
+              ${categoryGroup.total.lost}
+            </b>
+          </td>
+
+          <td class="r">
+            <b>
+              ${categoryGroup.total.holding}
+            </b>
+          </td>
+        </tr>
+      `;
+
+      return (
+        itemRows +
+        categorySubtotal
+      );
+    })
+    .join('');
+
+  /*
+   * 상세 지급이력
+   *
+   * 장비 → 품목 → 상세 지급 항목 순서로 표시하고
+   * 각 품목과 장비 마지막에 소계를 표시합니다.
+   */
+  const detailRows = categories
+*   .map(categoryGroup => {
+      c*nst itemSections =
+        categor*Group.itemGroups
+          .map(it*mGroup => {
+            const rows*= itemGroup.rows
+              .so*t((a, b) =>
+                String*b.date || '')
+                  .l*caleCompare(
+                    S*ring(a.date || '')
+               *  )
+              )
+              *map(row => `
+                <tr>
+*                 <td>${esc(row.no)*</td>
+
+                  <td>
+    *               ${esc(day(row.date)*}
+                  </td>
+
+       *          <td>
+                   *${esc(row.companyName)}
+          *       </td>
+
+                  <t*>
+                    ${esc(row.ca*Name)}
+                  </td>
+
+  *               <td>
+              *     ${esc(row.itemName)}
+        *         </td>
+
+                  *td>
+                    ${esc(row.*erial || '-')}
+                  <*td>
+
+                  <td class="*">
+                    ${row.qty}
+*                 </td>
+
+          *       <td class="r">
+            *       ${row.returned}
+           *      </td>
+
+                  <td*class="r">
+                    ${r*w.lost}
+                  </td>
+
+ *                <td class="r">
+   *                <b>${row.holding}<*b>
+                  </td>
+
+      *           <td>
+                  * ${
+                      row.stat*s === 'signed'
+                   *    ? tag('완료', 't-ok')
+          *             : tag('대기', 't-wait')*                    }
+
+           *        ${
+                      r*w.signer
+                        ?*`
+                          <div c*ass="muted">
+                     *      ${esc(row.signer)}
+         *                </div>
+           *            `
+                    *   : ''
+                    }
+    *             </td>
+
+              *   <td class="r">
+                *   <button
+                      c*ass="sm"
+                      onc*ick="
+                        issD*tail(
+                          '$*row.issueId}'
+                    *   )
+                      "
+     *              >
+                  *   상세
+                    </button*
+                  </td>
+         *      </tr>
+              `)
+     *        .join('');
+
+            co*st itemSubtotal = `
+              *tr class="grp">
+                <t* colspan="6">
+                  └
+*                 ${esc(itemGroup.i*emName)}
+                  품목 소계
+ *              </td>
+
+             *  <td class="r">
+                 *<b>
+                    ${itemGrou*.total.qty}
+                  </b>*                </td>
+
+           *    <td class="r">
+               *  <b>
+                    ${itemGr*up.total.returned}
+               *  </b>
+                </td>
+
+    *           <td class="r">
+        *         <b>
+                    ${itemGroup.total.lost}
+                  </b>
+                </td>
+
+                <td class="r">
+                  <b>
+                    ${itemGroup.total.holding}
+                  </b>
+                </td>
+
+                <td colspan="2"></td>
+              </tr>
+            `;
+
+            return rows + itemSubtotal;
+          })
+          .join('');
+
+      const categorySubtotal = `
+        <tr
+          style="
+            background:var(--blueb);
+            color:var(--blue);
+            border-top:3px solid #9db1ff;
+          "
+        >
+          <td colspan="6">
+            <b>
+              ${categoryGroup.catIcon}
+              ${esc(categoryGroup.catName)}
+              장비 소계
+            </b>
+          </td>
+
+          <td class="r">
+            <b>
+              ${categoryGroup.total.qty}
+            </b>
+          </td>
+
+          <td class="r">
+            <b>
+              ${categoryGroup.total.returned}
+            </b>
+          </td>
+
+          <td class="r">
+            <b>
+              ${categoryGroup.total.lost}
+            </b>
+          </td>
+
+          <td class="r">
+            <b>
+              ${categoryGroup.total.holding}
+            </b>
+          </td>
+
+          <td colspan="2"></td>
+        </tr>
+      `;
+
+      return (
+        itemSections +
+        categorySubtotal
+      );
+    })
+    .join('');
+
+  return `
+    <!-- 조회조건 전체 총계 -->
+    <div
+      class="grid kpis"
+      style="margin-bottom:16px"
+    >
+      <div class="card kpi">
+        <div class="l">
+          전체 지급수량
+        </div>
+
+        <div class="v">
+          ${grandTotal.qty}
+        </div>
+
+        <div class="h">
+          현재 조회조건 기준
+        </div>
+      </div>
+
+      <div class="card kpi">
+        <div class="l">
+          전체 반납수량
+        </div>
+
+        <div class="v">
+          ${grandTotal.returned}
+        </div>
+
+        <div class="h">
+          누적 반납
+        </div>
+      </div>
+
+      <div
+        class="card kpi
+          ${grandTotal.lost ? 'alert' : ''}"
+      >
+        <div class="l">
+          전체 분실수량
+        </div>
+
+        <div class="v">
+          ${grandTotal.lost}
+        </div>
+
+        <div class="h">
+          확인 처리된 분실
+        </div>
+      </div>
+
+      <div class="card kpi">
+        <div class="l">
+          전체 보유수량
+        </div>
+
+        <div class="v">
+          ${grandTotal.holding}
+        </div>
+
+        <div class="h">
+          지급 - 반납 - 분실
+        </div>
+      </div>
+    </div>
+
+    <!-- 필터 -->
+    <div class="card">
+      <h3>
+        📊 전체 업체 지급현황
+
+        <span class="r">
+          <button
+            class="sm"
+            onclick="
+              xlsx(
+                '전체업체_지급현황',
+                {
+                  '장비품목별집계':
+                    holdingSummaryExportRowsV3(
+                      currentHoldingRows
+                    ),
+
+                  '상세지급이력':
+                    holdingExportRowsV3(
+                      currentHoldingRows
+                    )
+                }
+              )
+            "
+          >
+            ⬇ 엑셀
+          </button>
+        </span>
+      </h3>
+
+      <div
+        class="row"
+        style="margin-bottom:12px"
+      >
+        <select
+          style="width:auto"
+          onchange="
+            view.holdComp=this.value;
+            render();
+          "
+        >
+          <option value="">
+            전체 협력사
+          </option>
+
+          ${comps().map(company => `
+            <option
+              value="${company.id}"
+              ${
+                view.holdComp === company.id
+                  ? 'selected'
+                  : ''
+              }
+            >
+              ${esc(company.name)}
+            </option>
+          `).join('')}
+        </select>
+
+        <select
+          style="width:auto"
+          onchange="
+            view.holdCat=this.value;
+            render();
+          "
+        >
+          <option value="">
+            전체 장비
+          </option>
+
+          ${cats().map(category => `
+            <option
+              value="${category.id}"
+              ${
+                view.holdCat === category.id
+                  ? 'selected'
+                  : ''
+              }
+            >
+              ${category.icon}
+              ${esc(category.name)}
+            </option>
+          `).join('')}
+        </select>
+
+        <select
+          style="width:auto"
+          onchange="
+            view.holdState=this.value;
+            render();
+          "
+        >
+          <option value="">
+            전체 보유상태
+          </option>
+
+          <option
+            value="holding"
+            ${
+              view.holdState === 'holding'
+                ? 'selected'
+                : ''
+            }
+          >
+            보유중
+          </option>
+
+          <option
+            value="closed"
+            ${
+              view.holdState === 'closed'
+                ? 'selected'
+                : ''
+            }
+          >
+            반납·종결
+          </option>
+
+          <option
+            value="lost"
+            ${
+              view.holdState === 'lost'
+                ? 'selected'
+                : ''
+            }
+          >
+            분실 포함
+          </option>
+        </select>
+
+        <select
+          style="width:auto"
+          onchange="
+            view.holdSign=this.value;
+            render();
+          "
+        >
+          <option value="">
+            전체 서명상태
+          </option>
+
+          <option
+            value="pending"
+            ${
+              view.holdSign === 'pending'
+                ? 'selected'
+                : ''
+            }
+          >
+            서명대기
+          </option>
+
+          <option
+            value="signed"
+            ${
+              view.holdSign === 'signed'
+                ? 'selected'
+                : ''
+            }
+          >
+            서명완료
+          </option>
+        </select>
+
+        <input
+          style="flex:1;min-width:200px"
+          placeholder="업체·품목·시리얼·지급번호 검색"
+          value="${esc(view.holdQ || '')}"
+          onchange="
+            view.holdQ=this.value;
+            render();
+          "
+        >
+
+        <button
+          class="sm"
+          onclick="
+            view.holdComp='';
+            view.holdCat='';
+            view.holdState='';
+            view.holdSign='';
+            view.holdQ='';
+            render();
+          "
+        >
+          초기화
+        </button>
+      </div>
+    </div>
+
+    <!-- 장비 및 품목별 집계 -->
+    <div class="card">
+      <h3>
+        📦 장비·품목별 집계
+      </h3>
+
+      ${
+        filteredRows.length
+          ? `
+            <div class="tw">
+              <table>
+                <tr>
+                  <th>장비</th>
+                  <th>품목</th>
+                  <th class="r">지급</th>
+                  <th class="r">반납</th>
+                  <th class="r">분실</th>
+                  <th class="r">보유</th>
+                </tr>
+
+                ${summaryRows}
+
+                <tr
+                  style="
+                    background:var(--ink);
+                    color:#fff;
+                    border-top:4px solid var(--acc);
+                  "
+                >
+                  <td colspan="2">
+                    <b>전체 총계</b>
+                  </td>
+
+                  <td class="r">
+                    <b>${grandTotal.qty}</b>
+                  </td>
+
+                  <td class="r">
+                    <b>
+                      ${grandTotal.returned}
+                    </b>
+                  </td>
+
+                  <td class="r">
+                    <b>${grandTotal.lost}</b>
+                  </td>
+
+                  <td class="r">
+                    <b>
+                      ${grandTotal.holding}
+                    </b>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          `
+          : `
+            <div class="empty">
+              조건에 해당하는 지급현황이 없습니다
+            </div>
+          `
+      }
+    </div>
+
+    <!-- 상세 지급이력 -->
+    <div class="card">
+      <h3>
+        📋 상세 지급이력
+
+        <span class="muted">
+          ${filteredRows.length}개 지급항목
+        </span>
+      </h3>
+
+      ${
+        filteredRows.length
+          ? `
+            <div class="tw">
+              <table>
+                <tr>
+                  <th>지급번호</th>
+                  <th>지급일</th>
+                  <th>협력사</th>
+                  <th>장비</th>
+                  <th>품목</th>
+                  <th>시리얼</th>
+                  <th class="r">지급</th>
+                  <th class="r">반납</th>
+                  <th class="r">분실</th>
+                  <th class="r">보유</th>
+                  <th>서명</th>
+                  <th></th>
+                </tr>
+
+                ${detailRows}
+
+                <tr
+                  style="
+                    background:var(--ink);
+                    color:#fff;
+                    border-top:4px solid var(--acc);
+                  "
+                >
+                  <td colspan="6">
+                    <b>전체 총계</b>
+                  </td>
+
+                  <td class="r">
+                    <b>${grandTotal.qty}</b>
+                  </td>
+
+                  <td class="r">
+                    <b>
+                      ${grandTotal.returned}
+                    </b>
+                  </td>
+
+                  <td class="r">
+                    <b>${grandTotal.lost}</b>
+                  </td>
+
+                  <td class="r">
+                    <b>
+                      ${grandTotal.holding}
+                    </b>
+                  </td>
+
+                  <td colspan="2"></td>
+                </tr>
+              </table>
+            </div>
+          `
+          : `
+            <div class="empty">
+              조건에 해당하는 지급현황이 없습니다
+            </div>
+          `
+      }
+    </div>
+  `;
 }
 
 const originalSubmitIssueV3 = submitIssue;
@@ -80,7 +1042,7 @@ submitIssue = async function(btn) {
       for(const[id,q]of Object.entries(need))if((its[id]?.stock||0)<q)throw new Error(`${its[id]?.name} 재고가 부족합니다`);
       for(const[id,u]of Object.entries(us))if(!u||u.status!=='재고')throw new Error(`${u?.serial||id}은(는) 사용할 수 없습니다`);
       const {nos,patch}=numbering(cnt,'지급');t.set('meta','counters',{...cnt,...patch});
-      t.set('iss',DB.newId(),{no:nos[0],companyId,date:now(),notes,status:'pending',returns:[],createdBy:ME.name,lines:lines.map(l=>({lid:uid('l'),catId:l.catId,itemId:l.itemId,itemName:item(l.itemId)?.name||'',unitId:l.unitId,serial:l.unitId?us[l.unitId].serial:null,qty:l.qty,returned:0,lost:0}))});
+      t.set('iss',DB.newId(),{no:nos[0],companyId,date:now(),notes,status:'pending',returns:[],createdBy:ME.name,lines:lines.map(l=>({lid:uid('l'),catId:l.catId,catNasme:cat(l.catId)?.name || '',itemId:l.itemId,itemName:item(l.itemId)?.name||'',unitId:l.unitId,serial:l.unitId?us[l.unitId].serial:null,qty:l.qty,returned:0,lost:0}))});
       const historyIds=new Set(lines.map(l=>l.itemId));
       Object.entries(need).forEach(([id,q])=>t.update('items',id,{stock:DB.inc(-q),hasIssueHistory:true}));
       historyIds.forEach(id=>{if(!need[id])t.update('items',id,{hasIssueHistory:true});});
@@ -115,7 +1077,23 @@ delItem = async function(id){
 const originalStockTabV3=stockTab;
 stockTab=function(){
   const html=originalStockTabV3();
-  const extra=isSuper()?`<button class="sm" onclick="migrateExistingIssueHistory()">기존 지급이력 잠금 반영</button>`:'';
+  const extra = isSuper()
+  ? `
+    <button
+      class="sm"
+      onclick="migrateExistingIssueHistory()"
+    >
+      기존 지급이력 잠금 반영
+    </button>
+
+    <button
+      class="sm"
+      onclick="migrateIssueNamesV3()"
+    >
+      기존 지급이력 명칭 보완
+    </button>
+  `
+  : '';
   return html.replace('<button class="dark" onclick="catModal()">',extra+'<button class="dark" onclick="catModal()">')
     .replace(/<input value="([^"]*)" style="max-width:180px" onchange="updItem\('([^']+)',\{name:this\.value\}\)">/g,(m,n,id)=>`<input value="${n}" style="max-width:180px" ${hasItemHistory(id)&&!isSuper()?'disabled':''} onchange="updItem('${id}',{name:this.value})">`)
     .replace(/<input class="num" style="width:110px" type="number" value="([^"]*)" onchange="updItem\('([^']+)',\{price:\+this\.value\}\)">/g,(m,v,id)=>`<input class="num" style="width:110px" type="number" value="${v}" ${hasItemHistory(id)&&!isSuper()?'disabled':''} onchange="updItem('${id}',{price:+this.value})">`);
@@ -179,3 +1157,244 @@ partnerView=function(){
   const block=`<div class="notice"><h3>⚠️ 확인 서명이 필요한 특이사항 ${rs.length}건</h3>${rs.map(r=>`<div class="pend"><div><b>${esc(r.no)}</b><div>${lineName(r,1)} · ${esc(r.type)} ×${r.qty}</div><div class="muted">${esc(r.desc||'')}</div></div><span class="sp"></span><button class="pri" onclick="partnerReqSignModal('${r.id}')">확인하고 서명</button></div>`).join('')}</div>`;
   return html.replace('<main class="narrow">','<main class="narrow">'+block);
 };
+
+/*
+ * 장비 종류 삭제
+ *
+ * 일반 관리자:
+ * - 장비 종류 삭제 불가
+ *
+ * 최종 관리자:
+ * - 지급이력 여부와 관계없이 삭제 가능
+ * - cats, items, units 삭제
+ * - iss와 reqs 이력은 유지
+ */
+delCat = async function(id) {
+  if (!isSuper()) {
+    return toast(
+      '장비 종류 삭제는 최종 관리자만 가능합니다'
+    );
+  }
+
+  const category = cat(id);
+
+  if (!category) {
+    return toast(
+      '장비 종류를 찾을 수 없습니다'
+    );
+  }
+
+  const relatedItems =
+    itemsOf(id);
+
+  const relatedUnits =
+    S.units.filter(currentUnit =>
+      currentUnit.catId === id
+    );
+
+  const relatedIssueLines = [];
+
+  S.iss.forEach(issue => {
+    (issue.lines || []).forEach(line => {
+      if (line.catId === id) {
+        relatedIssueLines.push({
+          issueId: issue.id,
+          no: issue.no,
+          line
+        });
+      }
+    });
+  });
+
+  const hasHistory =
+    relatedIssueLines.length > 0;
+
+  const firstMessage = [
+    `장비 종류: ${category.name}`,
+    `소속 품목: ${relatedItems.length}개`,
+    `등록 시리얼 장비: ${relatedUnits.length}대`,
+    `과거 지급 항목: ${relatedIssueLines.length}건`,
+    '',
+    '삭제되는 데이터:',
+    '- 장비 종류',
+    '- 소속 품목',
+    '- 등록된 시리얼 장비',
+    '',
+    '유지되는 데이터:',
+    '- 과거 지급이력',
+    '- 과거 특이사항',
+    '- 사용자 및 협력사 정보',
+    '',
+    hasHistory
+      ? '지급이력이 존재합니다. 최종 관리자 권한으로 삭제할까요?'
+      : '장비 종류를 삭제할까요?'
+  ].join('\n');
+
+  if (!confirm(firstMessage)) {
+    return;
+  }
+
+  /*
+   * 지급이력이 있으면 오삭제 방지를 위해
+   * 확인 문구를 한 번 더 받습니다.
+   */
+  if (hasHistory) {
+    const confirmation = prompt(
+      '지급이력이 있는 장비 종류입니다.\n\n' +
+      '삭제하려면 아래 입력란에 정확히\n' +
+      '장비삭제\n' +
+      '라고 입력하세요.',
+      ''
+    );
+
+    if (confirmation !== '장비삭제') {
+      return toast(
+        '장비 종류 삭제가 취소되었습니다'
+      );
+    }
+  }
+
+  const operations = [
+    [
+      'delete',
+      'cats',
+      id
+    ]
+  ];
+
+  relatedItems.forEach(currentItem => {
+    operations.push([
+      'delete',
+      'items',
+      currentItem.id
+    ]);
+  });
+
+  relatedUnits.forEach(currentUnit => {
+    operations.push([
+      'delete',
+      'units',
+      currentUnit.id
+    ]);
+  });
+
+  try {
+    await DB.write(operations);
+
+    closeModal();
+
+    toast(
+      `${category.name} 장비 종류가 삭제되었습니다`
+    );
+  } catch (error) {
+    onErr(error);
+  }
+};
+
+async function migrateIssueNamesV3() {
+  if (!isSuper()) {
+    return toast(
+      '최종 관리자만 실행할 수 있습니다'
+    );
+  }
+
+  const targets = [];
+
+  S.iss.forEach(issue => {
+    const lines = clone(
+      issue.lines || []
+    );
+
+    let changed = false;
+
+    lines.forEach(line => {
+      if (!line.catName && line.catId) {
+        const currentCategory =
+          cat(line.catId);
+
+        if (currentCategory?.name) {
+          line.catName =
+            currentCategory.name;
+
+          changed = true;
+        }
+      }
+
+      if (!line.itemName && line.itemId) {
+        const currentItem =
+          item(line.itemId);
+
+        if (currentItem?.name) {
+          line.itemName =
+            currentItem.name;
+
+          changed = true;
+        }
+      }
+
+      if (
+        !line.serial
+        && line.unitId
+      ) {
+        const currentUnit =
+          unit(line.unitId);
+
+        if (currentUnit?.serial) {
+          line.serial =
+            currentUnit.serial;
+
+          changed = true;
+        }
+      }
+    });
+
+    if (changed) {
+      targets.push({
+        id: issue.id,
+        lines
+      });
+    }
+  });
+
+  if (!targets.length) {
+    return toast(
+      '보완할 기존 지급이력 명칭이 없습니다'
+    );
+  }
+
+  if (
+    !confirm(
+      `기존 지급문서 ${targets.length}건에 ` +
+      '장비명·품목명·시리얼을 복사할까요?\n\n' +
+      '장비 종류를 삭제한 후에도 과거 지급이력을 ' +
+      '표시하기 위한 작업입니다.'
+    )
+  ) {
+    return;
+  }
+
+  try {
+    await DB.write(
+      targets.map(target => [
+        'update',
+        'iss',
+        target.id,
+        {
+          lines: target.lines,
+          historyNamesMigratedAt:
+            now(),
+          historyNamesMigratedBy:
+            AUTH.uid,
+          historyNamesMigratedByName:
+            ME.name
+        }
+      ])
+    );
+
+    toast(
+      `${targets.length}건의 지급이력 명칭을 보완했습니다`
+    );
+  } catch (error) {
+    onErr(error);
+  }
+}
