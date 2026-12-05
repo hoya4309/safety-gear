@@ -133,7 +133,7 @@ function buildHoldingSummaryV3(rows) {
       row.it*mId
       || `deleted-item:${row.i*emName}`;
 
-    if (!categoryGroup.*tems.has(itemKey)) {
+    if (!categoryGroup.items.has(itemKey)) {
       categor*Group.items.set(itemKey, {
        *itemId: row.itemId,
         itemNa*e:
