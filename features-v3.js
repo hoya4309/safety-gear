@@ -1,3 +1,8 @@
+console.log(
+  '[안전장구 v3] features-v3.js 로드 완료',
+  new Date().toISOString()
+);
+window.SAFETY_GEAR_FEATURE_VERSION = 'v6';
 /* 안전장구 관리 v3 추가 기능
  * 원본 index.html의 마지막 boot() 호출 전에 이 파일을 로드합니다.
  * 기존 컬렉션과 데이터를 유지합니다.
