@@ -1005,9 +1005,10 @@ async function doSign(id) {
 /* ========================================================= */
 </script>
 
-<script src="./features-v3.js?v=33"></script>
-<script src="./features-v3.2-additions.js?v=33"></script>
-<script src="./features-v3.3-additions.js?v=33"></script>
+<script src="./features-v3.js?v=34"></script>
+<script src="./features-v3.2-additions.js?v=34"></script>
+<script src="./features-v3.3-additions.js?v=34"></script>
+<script src="./features-v3.4-recipient-target.js?v=34"></script>
 
 <script>
 if (
@@ -1015,7 +1016,7 @@ if (
   location.protocol.startsWith('http')
 ) {
   navigator.serviceWorker
-    .register('./sw.js?v=33')
+    .register('./sw.js?v=34')
     .catch(error => {
       console.error(
         '서비스워커 등록 오류:',
