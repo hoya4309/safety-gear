@@ -1,6 +1,6 @@
 // 앱 화면 파일을 캐시해 설치형 앱처럼 빠르게 열리게 합니다.
 // 데이터(Firebase)는 캐시하지 않고 항상 실시간으로 받아옵니다.
-const CACHE = 'safety-gear-v3502';
+const CACHE = 'safety-gear-v360';
 const SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL = [
   './features-v3.3-additions.js',
   './features-v3.4-recipient-target.js',
   './features-v3.5-serial-inventory.js',
+  './features-v3.6-partner-ui.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
