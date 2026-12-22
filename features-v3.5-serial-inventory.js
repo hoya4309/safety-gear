@@ -3,7 +3,26 @@
   'use strict';
   const STATUS = ['재고', '지급', '수리', '분실', '폐기'];
   const CHANGEABLE = ['재고', '수리', '분실', '폐기'];
-  let activeCategory = null;
+  const categoryMap = new Map();
+  const states = new Map();
+  function saveState() {
+    if (state.category) states.set(String(state.category), {item:state.item,status:state.status,sort:state.sort,selected:new Set(state.selected)});
+  }
+  function activate(id) {
+    id = String(id);
+    if (String(state.category) === id) return;
+    saveState();
+    const prev = states.get(id) || {item:'',status:'',sort:'item',selected:new Set()};
+    state.category=id; state.item=prev.item; state.status=prev.status; state.sort=prev.sort; state.selected=new Set(prev.selected);
+  }
+  document.addEventListener('click', e => {
+    const panel = e.target.closest?.('[data-serial-category]');
+    if (panel) activate(panel.dataset.serialCategory);
+  }, true);
+  document.addEventListener('change', e => {
+    const panel = e.target.closest?.('[data-serial-category]');
+    if (panel) activate(panel.dataset.serialCategory);
+  }, true);
   const state = { category: '', item: '', status: '', sort: 'item', selected: new Set(), busy: false };
   const original = window.unitBlock;
   if (typeof original !== 'function') {
@@ -30,10 +49,8 @@
     return data;
   }
   function panel(category) {
-    activeCategory = category;
-    if (state.category !== category.id) {
-      state.category = category.id; state.item = ''; state.status = ''; state.sort = 'item'; state.selected.clear();
-    }
+    categoryMap.set(String(category.id),category);
+    activate(category.id);
     const all = list(category);
     const items = [...new Set(all.map(nameItem))].sort((a,b) => a.localeCompare(b,'ko'));
     const summary = items.map(label => {
@@ -47,7 +64,7 @@
       const issued = u.status === '지급';
       return `<tr><td><input type="checkbox" aria-label="${html(u.serial)} 선택" ${issued ? 'disabled title="지급 중 장비는 반납 처리 필요"' : ''} ${state.selected.has(idKey(u)) ? 'checked' : ''} onchange="serialV35.toggle(decodeURIComponent('${encodeURIComponent(idKey(u))}'),this.checked)"></td><td>${html(nameItem(u))}</td><td>${html(u.serial || '-')}</td><td>${html(u.status || '재고')}</td><td>${html(nameCompany(u))}</td></tr>`;
     }).join('');
-    return `<section id="serial-v35-panel" class="card" style="margin:12px 0;padding:12px"><h3>시리얼 장비 품목별 현황</h3>
+    return `<section data-serial-category="${html(category.id)}" class="card" style="margin:12px 0;padding:12px"><h3>시리얼 장비 품목별 현황</h3>
       <div style="overflow-x:auto"><table class="tbl" style="width:100%;text-align:left"><thead><tr><th>품목</th><th>합계</th>${STATUS.map(s=>`<th>${s}</th>`).join('')}</tr></thead><tbody>${summary || '<tr><td colspan="7">등록된 시리얼 장비가 없습니다.</td></tr>'}</tbody><tfoot><tr><th>전체</th><th><button type="button" class="btn ghost" onclick="serialV35.filterSummary('','')">${all.length}</button></th>${STATUS.map(s=>`<th><button type="button" class="btn ghost" onclick="serialV35.filterSummary('','${s}')">${all.filter(u=>(u.status||'재고')===s).length}</button></th>`).join('')}</tr></tfoot></table></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center">
         <label>품목 <select onchange="serialV35.setFilter('item',this.value)">${options(items,state.item,'전체 품목')}</select></label>
@@ -58,7 +75,7 @@
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
         <button type="button" class="btn" onclick="serialV35.selectVisible(true)">조회목록 전체 선택(지급 제외)</button>
         <button type="button" class="btn" onclick="serialV35.selectVisible(false)">선택 해제</button>
-        <label>변경 상태 <select id="serial-v35-target">${CHANGEABLE.map(s=>`<option value="${s}">${s}</option>`).join('')}</select></label>
+        <label>변경 상태 <select class="serial-v35-target">${CHANGEABLE.map(s=>`<option value="${s}">${s}</option>`).join('')}</select></label>
         <button type="button" class="btn" ${state.busy?'disabled':''} onclick="serialV35.apply()">선택 장비 상태변경</button>
       </div>
       <p class="muted" style="font-size:.9em">지급 중인 장비는 직접 변경할 수 없습니다. 기존 반납 절차를 이용하세요. 분실 처리는 지급·공제 이력과 별개이므로 확인 후 진행하세요.</p>
@@ -66,8 +83,9 @@
     </section>`;
   }
   function refreshPanel() {
-    const el = document.getElementById('serial-v35-panel');
-    if (el && activeCategory) el.outerHTML = panel(activeCategory);
+    saveState();
+    const el = [...document.querySelectorAll('[data-serial-category]')].find(x => x.dataset.serialCategory === String(state.category));
+    if (el && categoryMap.has(String(state.category))) el.outerHTML = panel(categoryMap.get(String(state.category)));
     else if (typeof render === 'function') render();
   }
   window.serialV35 = {
@@ -78,7 +96,7 @@
     selectVisible(checked) { for(const u of rows({id:state.category})) if(u.status !== '지급') { if(checked) state.selected.add(idKey(u)); else state.selected.delete(idKey(u)); } refreshPanel(); },
     async apply() {
       if(state.busy) return;
-      const target = document.getElementById('serial-v35-target')?.value;
+      const target = [...document.querySelectorAll('[data-serial-category]')].find(x => x.dataset.serialCategory === String(state.category))?.querySelector('.serial-v35-target')?.value;
       if(!CHANGEABLE.includes(target)) return;
       const current = list({id:state.category}).filter(u => state.selected.has(idKey(u)));
       if(current.some(u=>u.status==='지급')) return window.toast('지급 중 장비는 반납 절차를 이용하세요.');
