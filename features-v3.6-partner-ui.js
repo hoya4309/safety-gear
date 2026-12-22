@@ -100,4 +100,23 @@
     return css + html.slice(0,start) + content() + html.slice(end);
   };
   window.SAFETY_GEAR_FEATURE_VERSION = '3.6.0';
+  // v3.5의 버전 감시기가 단일 텍스트를 3.5.0으로 복원하는 문제를 회피.
+  // 버전 숫자를 별도 자식 요소로 분리하면 기존 감시기의 leaf-text 정규식과 충돌하지 않는다.
+  function updateVersionLabel() {
+    if (!document.body) return;
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.children.length) continue;
+      const text = el.textContent.trim();
+      if (/^Update version 3\.[0-9.]+, made by 윤강호$/.test(text)) {
+        el.replaceChildren(document.createTextNode('Update version '));
+        const version = document.createElement('span');
+        version.textContent = '3.6.0';
+        el.append(version, document.createTextNode(', made by 윤강호'));
+      }
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', updateVersionLabel);
+  else updateVersionLabel();
+  const versionObserver = new MutationObserver(updateVersionLabel);
+  versionObserver.observe(document.documentElement, {childList:true,subtree:true});
 })();
