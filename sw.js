@@ -9,6 +9,7 @@ const SHELL = [
   './features-v3.2-additions.js',
   './features-v3.3-additions.js',
   './features-v3.4-recipient-target.js',
+  './features-v3.5-serial-inventory.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
